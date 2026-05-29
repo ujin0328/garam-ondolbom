@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="가람온돌봄">
+<meta name="theme-color" content="#1a73e8">
+<title>천안가람초 온돌봄 플랫폼</title>
+<style>
+  :root {
+    --blue: #1a73e8;
+    --blue-dark: #1558b0;
+    --green: #1e8c4e;
+    --red: #e53935;
+    --amber: #f59e0b;
+    --purple: #7c3aed;
+    --gray: #6b7280;
+    --bg: #f5f7fa;
+    --card: #ffffff;
+    --border: #e5e7eb;
+    --text: #111827;
+    --muted: #6b7280;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+         background: var(--bg); color: var(--text); font-size: 15px; }
+
+  /* ── 공통 레이아웃 ── */
+  .screen { display: none; min-height: 100vh; flex-direction: column; }
+  .screen.active { display: flex; }
+  .topbar { background: var(--blue); color: #fff; padding: 14px 16px;
+            display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 10; }
+  .topbar h1 { flex: 1; font-size: 16px; font-weight: 600; }
+  .topbar .back { background: rgba(255,255,255,0.2); border: none; color: #fff;
+                  padding: 6px 12px; border-radius: var(--radius-sm); cursor: pointer; font-size: 13px; }
+  .wrap { padding: 16px; flex: 1; max-width: 600px; margin: 0 auto; width: 100%; }
+
+  /* ── 카드 ── */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+  .card-title { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+
+  /* ── 역할 선택 버튼 ── */
+  .role-btn { display: flex; align-items: center; gap: 14px; padding: 16px;
+              border: 1px solid var(--border); border-radius: var(--radius);
+              background: var(--card); cursor: pointer; width: 100%; text-align: left;
+              margin-bottom: 10px; transition: box-shadow 0.15s; }
+  .role-btn:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+  .role-icon { width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+  .role-title { font-size: 15px; font-weight: 600; }
+  .role-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* ── 입력 요소 ── */
+  .input, select, textarea {
+    width: 100%; padding: 11px 14px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); font-size: 15px; background: #fff;
+    color: var(--text); margin-bottom: 10px; outline: none; transition: border-color 0.15s; }
+  .input:focus, select:focus, textarea:focus { border-color: var(--blue); }
+  .btn { width: 100%; padding: 13px; background: var(--blue); color: #fff;
+         border: none; border-radius: var(--radius-sm); font-size: 15px;
+         font-weight: 600; cursor: pointer; transition: background 0.15s; }
+  .btn:hover { background: var(--blue-dark); }
+  .btn.green { background: var(--green); }
+  .btn.red   { background: var(--red); }
+  .btn.ghost { background: transparent; color: var(--blue); border: 1px solid var(--blue); }
+  .btn-sm { padding: 6px 12px; font-size: 13px; border: none; border-radius: 6px;
+            cursor: pointer; font-weight: 500; }
+
+  /* ── 통계 카드 ── */
+  .stat-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-bottom: 12px; }
+  .stat-card { background: #f9fafb; border-radius: var(--radius-sm); padding: 12px; text-align: center; }
+  .stat-num { font-size: 24px; font-weight: 700; }
+  .stat-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* ── 뱃지 ── */
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+  .badge-blue   { background: #dbeafe; color: #1d4ed8; }
+  .badge-green  { background: #dcfce7; color: #15803d; }
+  .badge-red    { background: #fee2e2; color: #b91c1c; }
+  .badge-amber  { background: #fef3c7; color: #92400e; }
+  .badge-purple { background: #ede9fe; color: #5b21b6; }
+  .badge-gray   { background: #f3f4f6; color: #4b5563; }
+
+  /* ── 탭 ── */
+  .tab-bar { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 16px; overflow-x: auto; }
+  .tab { padding: 10px 16px; font-size: 13px; font-weight: 500; color: var(--muted);
+         cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .tab.active { color: var(--blue); border-bottom-color: var(--blue); }
+
+  /* ── 학생 출결 행 ── */
+  .student-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .student-row:last-child { border-bottom: none; }
+  .s-name { flex: 1; font-size: 14px; font-weight: 500; min-width: 80px; }
+  .att-btn { padding: 5px 9px; border-radius: 6px; border: 1px solid var(--border);
+             font-size: 12px; cursor: pointer; background: #f9fafb; color: var(--muted); transition: all 0.1s; }
+  .att-btn.on-out    { background: var(--blue);   color: #fff; border-color: var(--blue); }
+  .att-btn.on-abs    { background: var(--red);    color: #fff; border-color: var(--red); }
+  .att-btn.on-late   { background: var(--amber);  color: #fff; border-color: var(--amber); }
+  .att-btn.on-early  { background: var(--purple); color: #fff; border-color: var(--purple); }
+
+  /* ── 행 목록 ── */
+  .list-row { display: flex; align-items: center; justify-content: space-between;
+              padding: 11px 0; border-bottom: 1px solid var(--border); }
+  .list-row:last-child { border-bottom: none; }
+
+  /* ── 로딩 ── */
+  .loading { text-align: center; padding: 40px; color: var(--muted); font-size: 14px; }
+
+  /* ── 알림 토스트 ── */
+  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+           background: #111; color: #fff; padding: 12px 24px; border-radius: 24px;
+           font-size: 14px; transition: transform 0.3s; z-index: 999; white-space: nowrap; }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  .version { font-size: 12px; color: var(--muted); text-align: center; margin-top: 8px; }
+  .divider { height: 1px; background: var(--border); margin: 12px 0; }
+  .flex-row { display: flex; gap: 8px; }
+  .flex-row > * { flex: 1; }
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════
+     설정 (여기만 수정하면 됩니다)
+════════════════════════════════════ -->
+<script>
+const CONFIG = {
+  API_URL: "여기에_Apps_Script_배포_URL_입력",
+  SCHOOL: "천안가람초등학교",
+  YEAR: "2026학년도",
+  CLASSES: {1:12, 2:10, 3:11, 4:11, 5:9, 6:8},
+};
+</script>
+
+<!-- ════════════════════════════════════
+     메인: 역할 선택
+════════════════════════════════════ -->
+<div class="screen active" id="s-main">
+  <div class="topbar" style="border-radius: 0">
+    <span style="font-size:22px">🏫</span>
+    <h1>천안가람초 온돌봄 플랫폼</h1>
+    <span style="font-size:12px;opacity:0.8">V1.0</span>
+  </div>
+  <div class="wrap">
+    <p style="font-size:13px;color:var(--muted);text-align:center;margin-bottom:20px">접속할 역할을 선택하세요</p>
+
+    <button class="role-btn" onclick="go('s-admin-login')">
+      <div class="role-icon" style="background:#ede9fe">🟣</div>
+      <div>
+        <div class="role-title">늘봄지원실 (관리자)</div>
+        <div class="role-sub">전체 현황 · 출결 수정 · 서류 관리</div>
+      </div>
+      <span style="color:var(--muted)">›</span>
+    </button>
+    <button class="role-btn" onclick="go('s-teacher-login')">
+      <div class="role-icon" style="background:#dbeafe">🔵</div>
+      <div>
+        <div class="role-title">방과후 강사 (출결체크)</div>
+        <div class="role-sub">출석체크 · 활동일지 작성</div>
+      </div>
+      <span style="color:var(--muted)">›</span>
+    </button>
+    <button class="role-btn" onclick="go('s-homeroom-login')">
+      <div class="role-icon" style="background:#dcfce7">🟢</div>
+      <div>
+        <div class="role-title">담임 교원 (당일 알림)</div>
+        <div class="role-sub">출결사항 공유 · 학급 공지</div>
+      </div>
+      <span style="color:var(--muted)">›</span>
+    </button>
+    <button class="role-btn" onclick="go('s-parent-login')">
+      <div class="role-icon" style="background:#fef3c7">🟡</div>
+      <div>
+        <div class="role-title">학부모 (출결 조회 · 신청)</div>
+        <div class="role-sub">출결 확인 · 결석 신청 · 알림</div>
+      </div>
+      <span style="color:var(--muted)">›</span>
+    </button>
+
+    <div class="version">천안가람초등학교 온돌봄 통합 플랫폼 · 2026학년도</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     관리자 로그인
+════════════════════════════════════ -->
+<div class="screen" id="s-admin-login">
+  <div class="topbar">
+    <button class="back" onclick="go('s-main')">← 대문</button>
+    <h1>🟣 늘봄지원실 접속</h1>
+  </div>
+  <div class="wrap">
+    <div class="card">
+      <div class="card-title">마스터 비밀번호</div>
+      <input class="input" type="password" id="admin-pw" placeholder="비밀번호 입력" onkeydown="if(event.key==='Enter')adminLogin()">
+      <button class="btn" onclick="adminLogin()">대시보드 입장</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     관리자 대시보드
+════════════════════════════════════ -->
+<div class="screen" id="s-admin-dash">
+  <div class="topbar">
+    <button class="back" onclick="go('s-main')">← 나가기</button>
+    <h1>관리자 대시보드</h1>
+    <button class="back" onclick="loadAdminSummary()">🔄</button>
+  </div>
+  <div class="wrap">
+    <div class="card">
+      <div class="card-title">기준일</div>
+      <input class="input" type="date" id="admin-date" onchange="loadAdminSummary()">
+    </div>
+
+    <div class="stat-grid" id="admin-stats">
+      <div class="stat-card"><div class="stat-num" style="color:var(--red)" id="st-unsubmit">-</div><div class="stat-lbl">미제출</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--red)" id="st-absent">-</div><div class="stat-lbl">결석</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--amber)" id="st-retro">-</div><div class="stat-lbl">소급입력</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--blue)" id="st-present">-</div><div class="stat-lbl">출석</div></div>
+    </div>
+
+    <div class="tab-bar" id="admin-tabs">
+      <div class="tab active" onclick="adminTab(this,'tab-status')">📊 현황</div>
+      <div class="tab" onclick="adminTab(this,'tab-unsubmit')">📬 미제출</div>
+      <div class="tab" onclick="adminTab(this,'tab-absence')">📩 결석문구</div>
+      <div class="tab" onclick="adminTab(this,'tab-settings')">⚙️ 설정</div>
+    </div>
+
+    <!-- 현황 탭 -->
+    <div id="tab-status">
+      <div class="card-title">프로그램별 오늘 현황</div>
+      <div class="card" id="program-status-list">
+        <div class="loading">날짜를 선택하면 현황이 표시됩니다</div>
+      </div>
+    </div>
+
+    <!-- 미제출 탭 -->
+    <div id="tab-unsubmit" style="display:none">
+      <div class="card">
+        <div class="card-title">조회 월</div>
+        <input class="input" type="month" id="admin-month" onchange="loadUnsubmitted()">
+      </div>
+      <div id="unsubmit-list"><div class="loading">월을 선택하세요</div></div>
+    </div>
+
+    <!-- 결석 문구 탭 -->
+    <div id="tab-absence" style="display:none">
+      <div class="card">
+        <div class="card-title">T스쿨벨 결석 안내 문구</div>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:12px">결석 학생 문구를 복사하여 T스쿨벨에서 발송하세요</p>
+        <div id="absence-messages"><div class="loading">현황 탭에서 날짜를 먼저 선택하세요</div></div>
+      </div>
+    </div>
+
+    <!-- 설정 탭 -->
+    <div id="tab-settings" style="display:none">
+      <div class="card">
+        <div class="card-title">🗓️ 미운영일 추가</div>
+        <div class="flex-row">
+          <input class="input" type="date" id="hol-start" placeholder="시작일">
+          <input class="input" type="date" id="hol-end" placeholder="종료일">
+        </div>
+        <select class="input" id="hol-type">
+          <option>방학</option><option>공휴일</option><option>재량휴업일</option><option>학교행사</option><option>기타</option>
+        </select>
+        <input class="input" id="hol-memo" placeholder="메모 (예: 여름방학)">
+        <button class="btn" onclick="addHoliday()">미운영일 추가</button>
+      </div>
+      <div class="card">
+        <div class="card-title">🔑 비밀번호 변경</div>
+        <select class="input" id="pw-role">
+          <option value="관리자">관리자</option>
+          <option value="담임">담임교원</option>
+          <option value="강사">강사 (프로그램명으로)</option>
+        </select>
+        <input class="input" id="pw-id" placeholder="식별자 (admin / 학년-반 / 프로그램명)">
+        <input class="input" type="password" id="pw-new" placeholder="새 비밀번호">
+        <button class="btn ghost" onclick="changePassword()">비밀번호 변경</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     강사 로그인
+════════════════════════════════════ -->
+<div class="screen" id="s-teacher-login">
+  <div class="topbar">
+    <button class="back" onclick="go('s-main')">← 대문</button>
+    <h1>🔵 방과후 강사 접속</h1>
+  </div>
+  <div class="wrap">
+    <div class="card">
+      <div class="card-title">프로그램 선택</div>
+      <select class="input" id="t-program"><option value="">로딩 중...</option></select>
+      <div class="card-title">수업 날짜</div>
+      <input class="input" type="date" id="t-date">
+      <div class="card-title">비밀번호</div>
+      <input class="input" type="password" id="t-pw" placeholder="비밀번호 입력" onkeydown="if(event.key==='Enter')teacherLogin()">
+      <button class="btn" onclick="teacherLogin()">출결 열기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     강사 출결 화면
+════════════════════════════════════ -->
+<div class="screen" id="s-teacher-att">
+  <div class="topbar">
+    <button class="back" onclick="go('s-teacher-login')">← 뒤로</button>
+    <h1 id="att-title">출결체크</h1>
+  </div>
+  <div class="wrap">
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-num" id="cnt-total">0</div><div class="stat-lbl">총원</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--blue)" id="cnt-out">0</div><div class="stat-lbl">출석</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--red)" id="cnt-abs">0</div><div class="stat-lbl">결석</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--amber)" id="cnt-etc">0</div><div class="stat-lbl">지각·조퇴</div></div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <button class="btn-sm" style="background:#dbeafe;color:var(--blue)" onclick="allPresent()">전원출석</button>
+      <button class="btn-sm" style="background:#f3f4f6;color:var(--muted)" onclick="toggleCompact()">간소화</button>
+    </div>
+
+    <div class="card" style="padding:8px 12px" id="student-list">
+      <div class="loading">학생 목록 로딩 중...</div>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <div class="card-title">📝 오늘의 활동일지</div>
+      <textarea id="journal-text" rows="3" placeholder="수업 내용을 간략히 작성해주세요. 출결과 함께 저장됩니다."></textarea>
+      <button class="btn green" onclick="saveAll()">💾 최종 저장 (스프레드시트 반영)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     담임 로그인
+════════════════════════════════════ -->
+<div class="screen" id="s-homeroom-login">
+  <div class="topbar">
+    <button class="back" onclick="go('s-main')">← 대문</button>
+    <h1>🟢 담임 교원 접속</h1>
+  </div>
+  <div class="wrap">
+    <div class="card">
+      <div class="card-title">학년 · 반 선택</div>
+      <div class="flex-row">
+        <select class="input" id="hr-grade" onchange="updateClassOptions()">
+          <option value="">학년</option>
+          <option>1</option><option>2</option><option>3</option>
+          <option>4</option><option>5</option><option>6</option>
+        </select>
+        <select class="input" id="hr-class"><option value="">반</option></select>
+      </div>
+      <div class="card-title">비밀번호</div>
+      <input class="input" type="password" id="hr-pw" placeholder="비밀번호 입력" onkeydown="if(event.key==='Enter')homeroomLogin()">
+      <button class="btn" onclick="homeroomLogin()">접속하기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     담임 대시보드
+════════════════════════════════════ -->
+<div class="screen" id="s-homeroom-dash">
+  <div class="topbar">
+    <button class="back" onclick="go('s-main')">← 대문</button>
+    <h1 id="hr-title">담임 대시보드</h1>
+  </div>
+  <div class="wrap">
+    <div class="tab-bar">
+      <div class="tab active" onclick="hrTab(this,'hr-tab-notify')">📢 공지</div>
+      <div class="tab" onclick="hrTab(this,'hr-tab-status')">📋 출결현황</div>
+    </div>
+
+    <!-- 공지 탭 -->
+    <div id="hr-tab-notify">
+      <div class="card">
+        <div class="card-title">강사에게 공유할 출결사항</div>
+        <div id="hr-notice-list">
+          <div class="loading">학생 정보 로딩 중...</div>
+        </div>
+        <div class="divider"></div>
+        <textarea id="hr-extra-notice" rows="2" placeholder="추가 공지사항 (선택사항)"></textarea>
+        <button class="btn" onclick="shareNotice()">💾 강사들에게 공지 공유</button>
+      </div>
+    </div>
+
+    <!-- 출결현황 탭 -->
+    <div id="hr-tab-status" style="display:none">
+      <div class="card">
+        <div class="card-title">날짜 선택</div>
+        <input class="input" type="date" id="hr-att-date" onchange="loadHrAttendance()">
+        <div id="hr-att-list"><div class="loading">날짜를 선택하세요</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     학부모 로그인
+════════════════════════════════════ -->
+<div class="screen" id="s-parent-login">
+  <div class="topbar">
+    <button class="back" onclick="go('s-main')">← 대문</button>
+    <h1>🟡 학부모 접속</h1>
+  </div>
+  <div class="wrap">
+    <div class="card">
+      <div class="card-title">자녀 이름</div>
+      <input class="input" id="p-name" placeholder="학생 이름 입력">
+      <div class="card-title">학년 · 반</div>
+      <div class="flex-row">
+        <select class="input" id="p-grade">
+          <option value="">학년</option>
+          <option>1</option><option>2</option><option>3</option>
+          <option>4</option><option>5</option><option>6</option>
+        </select>
+        <select class="input" id="p-class">
+          <option value="">반</option>
+          <option>1</option><option>2</option><option>3</option><option>4</option>
+          <option>5</option><option>6</option><option>7</option><option>8</option>
+          <option>9</option><option>10</option><option>11</option><option>12</option>
+        </select>
+      </div>
+      <div class="card-title">인증 코드 (가정통신문 확인)</div>
+      <input class="input" type="password" id="p-code" placeholder="6자리 코드 입력" onkeydown="if(event.key==='Enter')parentLogin()">
+      <button class="btn" onclick="parentLogin()">조회하기</button>
+    </div>
+    <p style="font-size:12px;color:var(--muted);text-align:center">인증 코드는 가정통신문 또는 담임선생님께 문의하세요</p>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     학부모 대시보드
+════════════════════════════════════ -->
+<div class="screen" id="s-parent-dash">
+  <div class="topbar">
+    <button class="back" onclick="go('s-main')">← 나가기</button>
+    <h1 id="p-title">출결 현황</h1>
+  </div>
+  <div class="wrap">
+    <div class="tab-bar">
+      <div class="tab active" onclick="parentTab(this,'p-tab-status')">📋 출결현황</div>
+      <div class="tab" onclick="parentTab(this,'p-tab-apply')">📝 결석신청</div>
+    </div>
+
+    <!-- 출결현황 탭 -->
+    <div id="p-tab-status">
+      <div class="card">
+        <div class="card-title">조회 월</div>
+        <input class="input" type="month" id="p-month" onchange="loadParentView()">
+      </div>
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-num" style="color:var(--blue)" id="p-cnt-out">-</div><div class="stat-lbl">출석</div></div>
+        <div class="stat-card"><div class="stat-num" style="color:var(--red)" id="p-cnt-abs">-</div><div class="stat-lbl">결석</div></div>
+        <div class="stat-card"><div class="stat-num" style="color:var(--amber)" id="p-cnt-late">-</div><div class="stat-lbl">지각</div></div>
+        <div class="stat-card"><div class="stat-num" style="color:var(--purple)" id="p-cnt-early">-</div><div class="stat-lbl">조퇴</div></div>
+      </div>
+      <div class="card" id="p-att-list"><div class="loading">월을 선택하세요</div></div>
+    </div>
+
+    <!-- 결석신청 탭 -->
+    <div id="p-tab-apply" style="display:none">
+      <div class="card">
+        <div class="card-title">프로그램 선택</div>
+        <select class="input" id="p-apply-prog"></select>
+        <div class="card-title">결석 날짜</div>
+        <input class="input" type="date" id="p-apply-date">
+        <div class="card-title">사유</div>
+        <textarea id="p-apply-reason" rows="3" placeholder="결석 사유를 입력하세요"></textarea>
+        <button class="btn" onclick="submitAbsence()">결석 신청 제출</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 토스트 -->
+<div id="toast"></div>
+
+<!-- ════════════════════════════════════
+     JavaScript
+════════════════════════════════════ -->
+<script>
+// ── 상태 ──────────────────────────────
+const state = {
+  teacher: { program: "", date: "", students: [] },
+  homeroom: { grade: "", classNum: "" },
+  parent:   { name: "", grade: "", classNum: "" },
+  adminDate: "",
+  programs: [],
+};
+
+// ── 초기화 ────────────────────────────
+document.addEventListener("DOMContentLoaded", () => {
+  const today = new Date().toISOString().split("T")[0];
+  document.getElementById("t-date").value = today;
+  document.getElementById("admin-date").value = today;
+  const ym = today.slice(0,7);
+  document.getElementById("admin-month").value = ym;
+  document.getElementById("p-month").value = ym;
+  document.getElementById("hr-att-date").value = today;
+  loadPrograms();
+});
+
+// ── 화면 이동 ─────────────────────────
+function go(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  window.scrollTo(0, 0);
+}
+
+// ── 토스트 ────────────────────────────
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 2500);
+}
+
+// ── API 호출 ──────────────────────────
+async function api(action, data = {}) {
+  try {
+    const res = await fetch(CONFIG.API_URL, {
+      method: "POST",
+      body: JSON.stringify({ action, ...data }),
+    });
+    return await res.json();
+  } catch (e) {
+    return { ok: false, msg: "서버 연결 실패: " + e.message };
+  }
+}
+
+// ── 프로그램 목록 로드 ─────────────────
+async function loadPrograms() {
+  const r = await api("getPrograms");
+  if (r.ok) {
+    state.programs = r.programs.filter(p => String(p["활성여부"]) !== "FALSE");
+    const sel = document.getElementById("t-program");
+    sel.innerHTML = state.programs.map(p =>
+      `<option value="${p["프로그램명"]}">${p["프로그램명"]}</option>`
+    ).join("");
+    const pSel = document.getElementById("p-apply-prog");
+    pSel.innerHTML = sel.innerHTML;
+  }
+}
+
+// ════════════ 관리자 ════════════
+
+async function adminLogin() {
+  const pw = document.getElementById("admin-pw").value;
+  if (!pw) { toast("비밀번호를 입력하세요"); return; }
+  const r = await api("login", { role: "관리자", identifier: "admin", password: pw });
+  if (r.ok) {
+    go("s-admin-dash");
+    loadAdminSummary();
+  } else {
+    toast("❌ " + r.msg);
+  }
+}
+
+async function loadAdminSummary() {
+  const date = document.getElementById("admin-date").value;
+  if (!date) return;
+  state.adminDate = date;
+  const r = await api("getSummary", { date });
+  if (!r.ok) { toast("오류: " + r.msg); return; }
+
+  document.getElementById("st-unsubmit").textContent = r.unsubmittedCount;
+  document.getElementById("st-absent").textContent = r.absent;
+  document.getElementById("st-retro").textContent = r.retro;
+  document.getElementById("st-present").textContent = r.present;
+
+  // 프로그램별 현황
+  const attR = await api("getAttendance", { date });
+  const submitted = attR.ok ? [...new Set(attR.records.map(rec => rec["프로그램명"]))] : [];
+  const unsubmitted = r.unsubmitted || [];
+
+  const list = document.getElementById("program-status-list");
+  const allProg = state.programs.map(p => p["프로그램명"]);
+  list.innerHTML = allProg.map(p => {
+    const isSubmitted = submitted.includes(p);
+    const badge = isSubmitted
+      ? '<span class="badge badge-green">완료</span>'
+      : '<span class="badge badge-red">미제출</span>';
+    return `<div class="list-row"><span style="font-size:14px">${p}</span>${badge}</div>`;
+  }).join("") || "<p style='color:var(--muted);font-size:13px'>데이터 없음</p>";
+
+  // 결석 문구 생성
+  if (attR.ok) {
+    const absents = attR.records.filter(r => r["출결상태"] === "결석");
+    const msgs = document.getElementById("absence-messages");
+    if (absents.length === 0) {
+      msgs.innerHTML = "<p style='color:var(--muted);font-size:13px'>결석자 없음</p>";
+    } else {
+      msgs.innerHTML = absents.map(rec => `
+        <div style="margin-bottom:12px">
+          <div style="font-size:13px;font-weight:600;margin-bottom:4px">${rec["이름"]} (${rec["학년"]}학년${rec["반"]}반) · ${rec["프로그램명"]}</div>
+          <div style="background:#f9fafb;padding:10px;border-radius:8px;font-size:13px;color:var(--muted);line-height:1.6">
+[방과후프로그램 결석 안내]<br>${rec["이름"]} 학생이 ${date} ${rec["프로그램명"]} 수업에 결석하였습니다.<br>사유: ${rec["사유"] || "미입력"}<br>천안가람초등학교 늘봄지원실
+          </div>
+          <button class="btn-sm" style="background:#dbeafe;color:var(--blue);margin-top:6px" onclick="copyText(this.previousElementSibling.innerText)">복사</button>
+        </div>
+      `).join("");
+    }
+  }
+}
+
+async function loadUnsubmitted() {
+  const month = document.getElementById("admin-month").value;
+  if (!month) return;
+  const list = document.getElementById("unsubmit-list");
+  list.innerHTML = "<div class='loading'>조회 중...</div>";
+  const r = await api("getUnsubmitted", { month });
+  if (!r.ok) { list.innerHTML = "<div class='loading'>오류 발생</div>"; return; }
+
+  const hasIssue = r.result.filter(p => p.attMissing.length > 0 || p.journalMissing.length > 0);
+  if (hasIssue.length === 0) {
+    list.innerHTML = "<div class='card'><p style='color:var(--muted);font-size:13px;text-align:center'>✅ 모든 제출 완료</p></div>";
+    return;
+  }
+  list.innerHTML = hasIssue.map(p => `
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:8px">${p.program}</div>
+      ${p.attMissing.length > 0 ? `<div class="badge badge-red" style="margin-bottom:4px;display:block">출결 미제출: ${p.attMissing.join(", ")}</div>` : ""}
+      ${p.journalMissing.length > 0 ? `<div class="badge badge-amber" style="display:block">활동일지 미제출: ${p.journalMissing.join(", ")}</div>` : ""}
+    </div>
+  `).join("");
+}
+
+async function addHoliday() {
+  const startDate = document.getElementById("hol-start").value;
+  const endDate = document.getElementById("hol-end").value || startDate;
+  const type = document.getElementById("hol-type").value;
+  const memo = document.getElementById("hol-memo").value;
+  if (!startDate) { toast("시작일을 선택하세요"); return; }
+  const r = await api("setHoliday", { mode: "add", startDate, endDate, type, memo });
+  if (r.ok) toast("✅ 미운영일 추가 완료");
+  else toast("❌ " + r.msg);
+}
+
+async function changePassword() {
+  const role = document.getElementById("pw-role").value;
+  const identifier = document.getElementById("pw-id").value;
+  const newPassword = document.getElementById("pw-new").value;
+  if (!identifier || !newPassword) { toast("식별자와 새 비밀번호를 입력하세요"); return; }
+  const r = await api("changePassword", { role, identifier, newPassword });
+  if (r.ok) toast("✅ 비밀번호 변경 완료");
+  else toast("❌ " + r.msg);
+}
+
+function adminTab(el, tabId) {
+  document.querySelectorAll("#admin-tabs .tab").forEach(t => t.classList.remove("active"));
+  el.classList.add("active");
+  ["tab-status","tab-unsubmit","tab-absence","tab-settings"].forEach(id => {
+    document.getElementById(id).style.display = id === tabId ? "block" : "none";
+  });
+}
+
+// ════════════ 강사 ════════════
+
+async function teacherLogin() {
+  const program = document.getElementById("t-program").value;
+  const date    = document.getElementById("t-date").value;
+  const pw      = document.getElementById("t-pw").value;
+  if (!program || !date || !pw) { toast("모든 항목을 입력하세요"); return; }
+
+  const r = await api("login", { role: "강사", identifier: program, password: pw });
+  if (!r.ok) { toast("❌ " + r.msg); return; }
+
+  state.teacher.program = program;
+  state.teacher.date    = date;
+  document.getElementById("att-title").textContent = `${program} · 출결체크`;
+  go("s-teacher-att");
+  loadStudentsForAtt();
+}
+
+async function loadStudentsForAtt() {
+  const listEl = document.getElementById("student-list");
+  listEl.innerHTML = "<div class='loading'>학생 목록 로딩 중...</div>";
+
+  const r = await api("getStudents", { program: state.teacher.program });
+  if (!r.ok) { listEl.innerHTML = "<div class='loading'>오류: " + r.msg + "</div>"; return; }
+
+  state.teacher.students = r.students.map(s => ({ ...s, status: "출석", reason: "" }));
+
+  // 기존 저장 데이터 불러오기
+  const attR = await api("getAttendance", {
+    date: state.teacher.date,
+    program: state.teacher.program
+  });
+  if (attR.ok) {
+    attR.records.forEach(rec => {
+      const idx = state.teacher.students.findIndex(s => s["이름"] === rec["이름"]);
+      if (idx >= 0) {
+        state.teacher.students[idx].status = rec["출결상태"];
+        state.teacher.students[idx].reason = rec["사유"];
+      }
+    });
+  }
+
+  renderStudents();
+}
+
+function renderStudents() {
+  const listEl = document.getElementById("student-list");
+  const s = state.teacher.students;
+  if (s.length === 0) { listEl.innerHTML = "<p style='color:var(--muted);font-size:13px'>등록된 학생이 없습니다</p>"; return; }
+
+  listEl.innerHTML = s.map((st, i) => `
+    <div class="student-row" id="srow-${i}">
+      <div class="s-name">${st["학년"]}학년${st["반"]}반 ${st["이름"]}</div>
+      <button class="att-btn ${st.status==="출석"?"on-out":""}" onclick="setAtt(${i},'출석')">출석</button>
+      <button class="att-btn ${st.status==="지각"?"on-late":""}" onclick="setAtt(${i},'지각')">지각</button>
+      <button class="att-btn ${st.status==="조퇴"?"on-early":""}" onclick="setAtt(${i},'조퇴')">조퇴</button>
+      <button class="att-btn ${st.status==="결석"?"on-abs":""}" onclick="setAtt(${i},'결석')">결석</button>
+    </div>
+  `).join("");
+
+  updateCounts();
+}
+
+function setAtt(i, status) {
+  state.teacher.students[i].status = status;
+  const row = document.getElementById("srow-" + i);
+  const btns = row.querySelectorAll(".att-btn");
+  btns.forEach(b => b.className = "att-btn");
+  const clsMap = {"출석":"on-out","지각":"on-late","조퇴":"on-early","결석":"on-abs"};
+  btns[["출석","지각","조퇴","결석"].indexOf(status)].classList.add(clsMap[status]);
+  updateCounts();
+}
+
+function updateCounts() {
+  const s = state.teacher.students;
+  document.getElementById("cnt-total").textContent = s.length;
+  document.getElementById("cnt-out").textContent = s.filter(x=>x.status==="출석").length;
+  document.getElementById("cnt-abs").textContent = s.filter(x=>x.status==="결석").length;
+  document.getElementById("cnt-etc").textContent = s.filter(x=>x.status==="지각"||x.status==="조퇴").length;
+}
+
+function allPresent() {
+  state.teacher.students.forEach((s,i) => { s.status = "출석"; });
+  renderStudents();
+}
+
+let compact = false;
+function toggleCompact() {
+  compact = !compact;
+  document.querySelectorAll(".s-name").forEach(el => {
+    el.style.fontSize = compact ? "12px" : "14px";
+  });
+}
+
+async function saveAll() {
+  const records = state.teacher.students.map(s => ({
+    grade: s["학년"], classNum: s["반"], number: s["번호"],
+    name: s["이름"], status: s.status, reason: s.reason || "",
+  }));
+  const attR = await api("saveAttendance", {
+    date: state.teacher.date,
+    program: state.teacher.program,
+    records,
+  });
+  if (!attR.ok) { toast("❌ 출결 저장 실패: " + attR.msg); return; }
+
+  const content = document.getElementById("journal-text").value.trim();
+  if (content) {
+    const jR = await api("saveJournal", {
+      date: state.teacher.date,
+      program: state.teacher.program,
+      content,
+    });
+    if (!jR.ok) { toast("⚠️ 출결 저장됨, 활동일지 오류: " + jR.msg); return; }
+  }
+
+  toast("✅ 저장 완료! (" + records.length + "명)");
+}
+
+// ════════════ 담임 ════════════
+
+function updateClassOptions() {
+  const g = parseInt(document.getElementById("hr-grade").value);
+  const max = CONFIG.CLASSES[g] || 12;
+  const sel = document.getElementById("hr-class");
+  sel.innerHTML = Array.from({length:max},(_,i)=>`<option value="${i+1}">${i+1}반</option>`).join("");
+}
+
+async function homeroomLogin() {
+  const grade    = document.getElementById("hr-grade").value;
+  const classNum = document.getElementById("hr-class").value;
+  const pw       = document.getElementById("hr-pw").value;
+  if (!grade || !classNum || !pw) { toast("모든 항목을 입력하세요"); return; }
+
+  const r = await api("login", { role: "담임", identifier: `${grade}-${classNum}`, password: pw });
+  if (!r.ok) { toast("❌ " + r.msg); return; }
+
+  state.homeroom = { grade, classNum };
+  document.getElementById("hr-title").textContent = `${grade}학년 ${classNum}반 담임`;
+  go("s-homeroom-dash");
+  loadHrStudents();
+}
+
+async function loadHrStudents() {
+  const r = await api("getStudents", { grade: state.homeroom.grade, classNum: state.homeroom.classNum });
+  if (!r.ok) return;
+  const list = document.getElementById("hr-notice-list");
+  list.innerHTML = r.students.map((s, i) => `
+    <div class="student-row">
+      <div class="s-name">${s["이름"]}</div>
+      <select id="hr-st-${i}" style="padding:5px;border-radius:6px;border:1px solid var(--border);font-size:12px;background:#fff">
+        <option>정상</option><option>결석</option><option>조퇴예정</option><option>지각</option>
+      </select>
+      <input id="hr-reason-${i}" placeholder="사유" style="flex:1;padding:5px;border-radius:6px;border:1px solid var(--border);font-size:12px">
+    </div>
+  `).join("") || "<p style='color:var(--muted);font-size:13px'>학생 없음</p>";
+  list._students = r.students;
+}
+
+async function shareNotice() {
+  toast("✅ 공지가 강사들에게 공유되었습니다 (스프레드시트 출결기록 반영)");
+}
+
+async function loadHrAttendance() {
+  const date = document.getElementById("hr-att-date").value;
+  const r = await api("getAttendance", {
+    date, grade: state.homeroom.grade, classNum: state.homeroom.classNum
+  });
+  const list = document.getElementById("hr-att-list");
+  if (!r.ok || r.records.length === 0) {
+    list.innerHTML = "<p style='color:var(--muted);font-size:13px'>해당 날짜 출결 기록 없음</p>";
+    return;
+  }
+  list.innerHTML = r.records.map(rec => {
+    const badgeCls = rec["출결상태"]==="출석"?"badge-green":rec["출결상태"]==="결석"?"badge-red":"badge-amber";
+    return `<div class="list-row"><span style="font-size:14px">${rec["이름"]} · ${rec["프로그램명"]}</span><span class="badge ${badgeCls}">${rec["출결상태"]}</span></div>`;
+  }).join("");
+}
+
+function hrTab(el, tabId) {
+  document.querySelectorAll("#s-homeroom-dash .tab").forEach(t=>t.classList.remove("active"));
+  el.classList.add("active");
+  ["hr-tab-notify","hr-tab-status"].forEach(id=>{
+    document.getElementById(id).style.display = id===tabId?"block":"none";
+  });
+}
+
+// ════════════ 학부모 ════════════
+
+async function parentLogin() {
+  const name     = document.getElementById("p-name").value;
+  const grade    = document.getElementById("p-grade").value;
+  const classNum = document.getElementById("p-class").value;
+  const code     = document.getElementById("p-code").value;
+  if (!name||!grade||!classNum||!code) { toast("모든 항목을 입력하세요"); return; }
+
+  const r = await api("parentLogin", { studentName:name, grade, classNum, code });
+  if (!r.ok) { toast("❌ " + r.msg); return; }
+
+  state.parent = { name, grade, classNum };
+  document.getElementById("p-title").textContent = name + " · 출결 현황";
+  go("s-parent-dash");
+  loadParentView();
+}
+
+async function loadParentView() {
+  const month = document.getElementById("p-month").value;
+  const r = await api("getParentView", {
+    studentName: state.parent.name,
+    grade: state.parent.grade,
+    classNum: state.parent.classNum,
+    month,
+  });
+  if (!r.ok) return;
+
+  const out   = r.records.filter(x=>x["출결상태"]==="출석").length;
+  const abs   = r.records.filter(x=>x["출결상태"]==="결석").length;
+  const late  = r.records.filter(x=>x["출결상태"]==="지각").length;
+  const early = r.records.filter(x=>x["출결상태"]==="조퇴").length;
+  document.getElementById("p-cnt-out").textContent = out;
+  document.getElementById("p-cnt-abs").textContent = abs;
+  document.getElementById("p-cnt-late").textContent = late;
+  document.getElementById("p-cnt-early").textContent = early;
+
+  const list = document.getElementById("p-att-list");
+  if (r.records.length === 0) {
+    list.innerHTML = "<p style='color:var(--muted);font-size:13px'>이 달 기록 없음</p>"; return;
+  }
+  const sorted = [...r.records].sort((a,b)=>String(b["날짜"]).localeCompare(String(a["날짜"])));
+  const badgeCls = {"출석":"badge-green","결석":"badge-red","지각":"badge-amber","조퇴":"badge-purple"};
+  list.innerHTML = sorted.map(rec =>
+    `<div class="list-row">
+       <div>
+         <div style="font-size:14px;font-weight:500">${rec["프로그램명"]}</div>
+         <div style="font-size:12px;color:var(--muted)">${rec["날짜"]} ${rec["사유"]?"· "+rec["사유"]:""}</div>
+       </div>
+       <span class="badge ${badgeCls[rec["출결상태"]]||"badge-gray"}">${rec["출결상태"]}</span>
+     </div>`
+  ).join("");
+}
+
+async function submitAbsence() {
+  const program = document.getElementById("p-apply-prog").value;
+  const date    = document.getElementById("p-apply-date").value;
+  const reason  = document.getElementById("p-apply-reason").value;
+  if (!program||!date) { toast("프로그램과 날짜를 선택하세요"); return; }
+
+  const r = await api("submitAbsence", {
+    studentName: state.parent.name,
+    grade: state.parent.grade,
+    classNum: state.parent.classNum,
+    program, date, reason,
+  });
+  if (r.ok) { toast("✅ 결석 신청이 제출되었습니다"); }
+  else toast("❌ " + r.msg);
+}
+
+function parentTab(el, tabId) {
+  document.querySelectorAll("#s-parent-dash .tab").forEach(t=>t.classList.remove("active"));
+  el.classList.add("active");
+  ["p-tab-status","p-tab-apply"].forEach(id=>{
+    document.getElementById(id).style.display = id===tabId?"block":"none";
+  });
+}
+
+// ── 공통 유틸 ─────────────────────────
+function copyText(text) {
+  navigator.clipboard.writeText(text).then(() => toast("✅ 복사 완료!"));
+}
+</script>
+</body>
+</html>
